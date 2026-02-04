@@ -3,7 +3,7 @@ slug: blueprint-advanced-lorawan
 type: Tutorial
 category: "LoRaWan"
 expertiseLevel: "Advanced"
-tags: ["lora", "lorawan", "muon"]
+tags: ["LoRaWAN"]
 icon: assets/lora.svg
 gitrepo: https://github.com/particle-iot/blueprint-muon-lorawan
 name: "LoRaWAN on Muon"
