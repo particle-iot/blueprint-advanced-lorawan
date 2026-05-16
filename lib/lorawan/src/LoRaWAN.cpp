@@ -335,7 +335,10 @@ int LoRaWAN::initParser(LoraStream* stream) {
 }
 
 int LoRaWAN::join() {
-    // TODO: Add a timeout, and reset, retry process
+    // 90 s overall deadline; return SYSTEM_ERROR_TIMEOUT instead of looping forever
+    // (replaces the long-standing "TODO: Add a timeout" comment that was previously here).
+    // Watchdog.refresh() is called on every iteration of both loops so an application
+    // hardware watchdog cannot fire while this function is bounded-waiting for a join.
     // TODO: Sometimes URCs stop coming and we only see JOIN/OK happening over and over, detect this and reset/fix this state.
     //       > AT+QJOIN=1
     //       < 542s442:TX on freq 903000000 Hz at DR 4
@@ -355,11 +358,22 @@ int LoRaWAN::join() {
     //       > AT+QJOIN=1
     //       < OK
     // Wait for NW_JOIN_SUCCESS URC
+    const unsigned long overallDeadline = millis() + 90000UL;
     while (nwJoined != NW_JOIN_SUCCESS) {
+        if (millis() > overallDeadline) {
+            Log.warn("LoRaWAN join timed out after 90s");
+            return SYSTEM_ERROR_TIMEOUT;
+        }
+        Watchdog.refresh();
         auto r = parser_.sendCommand(1000, "AT+QJOIN=1");
         CHECK_PARSER(r.readResult());
         auto s = millis();
         while (millis() - s < 10000 && nwJoined != NW_JOIN_SUCCESS) {
+            if (millis() > overallDeadline) {
+                Log.warn("LoRaWAN join timed out after 90s (inner)");
+                return SYSTEM_ERROR_TIMEOUT;
+            }
+            Watchdog.refresh();
             process();
             Particle.process();
         }
